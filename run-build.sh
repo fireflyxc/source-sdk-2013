@@ -63,6 +63,7 @@ if [[ "$MODE" == "shell" ]]; then
     podman run --rm -it \
         --name "$CONTAINER_NAME" \
         -v "$SCRIPT_DIR:/workspace:rw,Z" \
+        -v valve-runtime:/valve \
         -w /workspace \
         "$IMAGE_TAG" \
         $CONTAINER_CMD
@@ -71,6 +72,7 @@ else
     podman run --rm \
         --name "$CONTAINER_NAME" \
         -v "$SCRIPT_DIR:/workspace:rw,Z" \
+        -v valve-runtime:/valve \
         -w /workspace \
         "$IMAGE_TAG" \
         $CONTAINER_CMD

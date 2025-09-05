@@ -1,6 +1,7 @@
 #!/bin/bash
 
-OBJCOPY=$STEAM_RUNTIME_PATH/bin/objcopy
+# set path because objcopy is not in the runtime for some reason?
+OBJCOPY=/usr/bin/objcopy
 
 function usage {
 	echo "$0 /path/to/input/file [-o /path/to/output/file ]"
