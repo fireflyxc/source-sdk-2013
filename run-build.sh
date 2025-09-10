@@ -2,18 +2,32 @@
 
 # Build script for Source SDK 2013 that runs createallprojects in container
 # This script mounts the current directory and executes the build process
-# Usage: ./run-build.sh [create-projects|shell]
-#   create-projects: Run the build process (default)
+# Usage: ./run-build.sh [create-projects|build-everything|build-games|shell]
+#   create-projects: Run the build process
+#   build-everything: Build everything using everything.mak
+#   build-games: Build games using games.mak
 #   shell: Open an interactive shell in the container
 
 set -e  # Exit on any error
 
 # Parse command line arguments
-MODE="${1:-create-projects}"
+MODE="$1"
 
-if [[ "$MODE" != "create-projects" && "$MODE" != "shell" ]]; then
-    echo "Usage: $0 [create-projects|shell]"
-    echo "  create-projects: Run the build process (default)"
+# If no arguments provided, show usage and exit
+if [[ -z "$MODE" ]]; then
+    echo "Usage: $0 [create-projects|build-everything|build-games|shell]"
+    echo "  create-projects: Run the build process"
+    echo "  build-everything: Build everything using everything.mak"
+    echo "  build-games: Build games using games.mak"
+    echo "  shell: Open an interactive shell in the container"
+    exit 0
+fi
+
+if [[ "$MODE" != "create-projects" && "$MODE" != "build-everything" && "$MODE" != "build-games" && "$MODE" != "shell" ]]; then
+    echo "Usage: $0 [create-projects|build-everything|build-games|shell]"
+    echo "  create-projects: Run the build process"
+    echo "  build-everything: Build everything using everything.mak"
+    echo "  build-games: Build games using games.mak"
     echo "  shell: Open an interactive shell in the container"
     exit 1
 fi
@@ -39,47 +53,88 @@ if [[ "$MODE" == "create-projects" && ! -f "$SCRIPT_DIR/src/createallprojects" ]
     exit 1
 fi
 
-if [[ "$MODE" == "create-projects" ]]; then
-    echo "Starting container and running createallprojects..."
-else
-    echo "Starting container and opening interactive shell..."
+# Check if makefiles exist (for build modes)
+if [[ "$MODE" == "build-everything" && ! -f "$SCRIPT_DIR/src/everything.mak" ]]; then
+    echo "Error: src/everything.mak not found in $SCRIPT_DIR"
+    exit 1
 fi
+
+if [[ "$MODE" == "build-games" && ! -f "$SCRIPT_DIR/src/games.mak" ]]; then
+    echo "Error: src/games.mak not found in $SCRIPT_DIR"
+    exit 1
+fi
+
+case "$MODE" in
+    "create-projects")
+        echo "Starting container and running createallprojects..."
+        ;;
+    "build-everything")
+        echo "Starting container and building everything..."
+        ;;
+    "build-games")
+        echo "Starting container and building games..."
+        ;;
+    "shell")
+        echo "Starting container and opening interactive shell..."
+        ;;
+esac
 
 # Get current user and group IDs
 USER_ID=$(id -u)
 GROUP_ID=$(id -g)
 
-# Configure container command based on mode
-if [[ "$MODE" == "create-projects" ]]; then
-    CONTAINER_CMD="bash /workspace/podman-scripts/create-projects.sh"
-else
-    # Shell mode - start interactive bash
-    CONTAINER_CMD="bash"
-fi
+# Run the container based on mode
+case "$MODE" in
+    "shell")
+        podman run --rm -it \
+            --name "$CONTAINER_NAME" \
+            -v "$SCRIPT_DIR:/workspace:rw,Z" \
+            -v valve-runtime:/valve \
+            -w /workspace \
+            "$IMAGE_TAG" \
+            bash
+        ;;
+    "create-projects")
+        podman run --rm \
+            --name "$CONTAINER_NAME" \
+            -v "$SCRIPT_DIR:/workspace:rw,Z" \
+            -v valve-runtime:/valve \
+            -w /workspace \
+            "$IMAGE_TAG" \
+            bash /workspace/podman-scripts/create-projects.sh
+        ;;
+    "build-everything")
+        podman run --rm \
+            --name "$CONTAINER_NAME" \
+            -v "$SCRIPT_DIR:/workspace:rw,Z" \
+            -v valve-runtime:/valve \
+            -w /workspace/src \
+            "$IMAGE_TAG" \
+            make -f everything.mak
+        ;;
+    "build-games")
+        podman run --rm \
+            --name "$CONTAINER_NAME" \
+            -v "$SCRIPT_DIR:/workspace:rw,Z" \
+            -v valve-runtime:/valve \
+            -w /workspace/src \
+            "$IMAGE_TAG" \
+            make -f games.mak
+        ;;
+esac
 
-# Run the container with the current directory mounted
-if [[ "$MODE" == "shell" ]]; then
-    # Interactive mode needs -it flags
-    podman run --rm -it \
-        --name "$CONTAINER_NAME" \
-        -v "$SCRIPT_DIR:/workspace:rw,Z" \
-        -v valve-runtime:/valve \
-        -w /workspace \
-        "$IMAGE_TAG" \
-        $CONTAINER_CMD
-else
-    # Build mode
-    podman run --rm \
-        --name "$CONTAINER_NAME" \
-        -v "$SCRIPT_DIR:/workspace:rw,Z" \
-        -v valve-runtime:/valve \
-        -w /workspace \
-        "$IMAGE_TAG" \
-        $CONTAINER_CMD
-fi
-
-if [[ "$MODE" == "create-projects" ]]; then
-    echo "Build process completed!"
-else
-    echo "Shell session ended."
-fi
+# Print completion message
+case "$MODE" in
+    "create-projects")
+        echo "Build process completed!"
+        ;;
+    "build-everything")
+        echo "Everything build completed!"
+        ;;
+    "build-games")
+        echo "Games build completed!"
+        ;;
+    "shell")
+        echo "Shell session ended."
+        ;;
+esac
