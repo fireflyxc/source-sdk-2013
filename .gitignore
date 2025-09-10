@@ -54,3 +54,11 @@ config.cfg
 # shader files
 *.tmp
 
+# build files
+*.so
+*.dbg
+*.project
+src/lib/public/linux32/mathlib.a
+src/lib/public/linux32/raytrace.a
+src/lib/public/linux32/tier1.a
+src/lib/public/linux32/vgui_controls.a
